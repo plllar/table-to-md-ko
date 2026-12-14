@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>표를 마크다운으로</title>
+<style>
+*{box-sizing:border-box} body{margin:auto;max-width:1100px;padding:7vh 5vw;background:#f6f6f1;color:#182932;font:16px/1.6 system-ui,sans-serif;word-break:keep-all;--accent:#3548ac}
+header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #ccd2d2;padding-bottom:1em;color:var(--accent);letter-spacing:.08em;font-weight:bold}h1{font-size:clamp(29px,5vw,48px);letter-spacing:-.055em;margin:32px 0 0}p{margin:6px 0 24px;color:#495761}button{border:1px solid #bbc6cf;border-radius:9px;background:white;color:inherit;font:inherit;padding:8px 15px;cursor:pointer}button:hover{border-color:var(--accent)}#copy{background:var(--accent);color:white}main{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:18px 0}main label{min-width:0;font-weight:bold}textarea{display:block;width:100%;height:33vh;min-height:190px;margin-top:8px;border:1px solid #c4cccf;border-radius:13px;padding:18px;font:15px/1.8 monospace;resize:vertical;white-space:pre;overflow:auto}#out{background:#142835;color:#d9f7ed}small,a{color:var(--accent)}@media(max-width:650px){main{grid-template-columns:1fr}textarea{height:20vh;min-height:130px}}
+</style>
+<header>PLLLAR / MD<small>브라우저 안에서만 처리</small></header>
+<h1>표를 마크다운으로</h1><p>엑셀이나 구글 시트에서 복사한 탭 구분 표를 붙여넣으세요. 셀 안의 줄바꿈과 세로줄도 처리합니다.</p>
+<nav><div><button id="demo">예제 넣기</button> <button id="clear">비우기</button></div><label><input id="option" type="checkbox" checked> 첫 행을 제목으로 사용</label></nav>
+<main><label>표 붙여넣기<textarea spellcheck="false" id="src" placeholder="엑셀에서 복사한 셀을 붙여넣으세요"></textarea></label><label>GitHub Markdown<textarea readonly id="out" spellcheck="false"></textarea></label></main>
+<footer><strong id="status" role="status"></strong><button id="copy">결과 복사</button></footer><pre id="details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<small>MIT · <a href="https://github.com/plllar/table-to-md-ko">소스와 사용법</a> · <a href="https://plllar.github.io/hangul-csv/">한글 CSV</a></small>
+<script>
+const $ = id => document.getElementById(id)
+function parse(text) {
+  const rows = [[]]
+  let cell = '', quoted = false, closed = false
+  for(let i=0;i<text.length;i++) {
+    const ch = text[i]
+    if(quoted) {
+      if(ch !== '"') cell += ch
+      else if(text[i+1] === '"') { cell += '"'; i++ }
+      else { quoted = false; closed = true }
+    } else if(ch === '\t' || ch === '\n') {
+      rows.at(-1).push(cell)
+      cell = ''; closed = false
+      if(ch === '\n') rows.push([])
+    } else if(closed) throw Error('닫는 따옴표 뒤에 탭 또는 줄바꿈이 필요합니다.')
+    else if(!cell && ch === '"') quoted = true
+    else cell += ch
+  }
+  if(quoted) throw Error('닫히지 않은 따옴표를 확인하세요.')
+  if(text.endsWith('\n')) rows.pop()
+  else rows.at(-1).push(cell)
+  return rows
+}
+function escapeCell(value) {
+  return value.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))
+    .replace(/[\\|*_[\]~`]/g,c=>'\\'+c).replace(/\n/g,'<br>')
+}
+function convert(text) {
+  const rows = parse(text)
+  const width = rows.reduce((n,r)=>Math.max(n,r.length),0)
+  if(width * rows.length > 50000) throw Error('빈칸 포함 5만 셀까지 변환할 수 있습니다.')
+  const uneven = rows.some(r=>r.length !== width)
+  const makeRow = row => '| ' + Array.from({length:width},(_,i)=>escapeCell(row[i]??'')).join(' | ') + ' |'
+  const header = $('option').checked ? rows.shift() : Array.from({length:width},(_,i)=>'열 '+(i+1))
+  $('status').textContent = '데이터 '+rows.length+'행 · '+width+'열'+(uneven?' · 부족한 열은 빈칸으로 채웠습니다.':'')
+  return [makeRow(header),makeRow(Array(width).fill('---')),...rows.map(makeRow)].join('\n')
+}
+function update(){
+  $('out').value = $('details').textContent = ''
+  const text = $('src').value
+  $('status').textContent = '입력을 기다리고 있어요.'
+  try {
+    if(text.length > 500000) throw Error('50만 자 이내로 입력하세요.')
+    if(text) $('out').value = convert(text)
+  } catch(e){ $('status').textContent = e.message }
+  $('copy').disabled = !$('out').value
+}
+$('demo').onclick = () => { $('src').value = "상품\t수량\t메모\n사과\t3\t\"오전\n배송\"\n배\t5\tA | B"; update() }
+$('clear').onclick = () => { $('src').value = ''; update(); $('src').focus() }
+$('src').oninput = $('option').onchange = update
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('out').value); $('status').textContent = '복사했습니다.' }
+  catch { $('out').select(); $('status').textContent = '선택된 결과를 직접 복사하세요.' }
+}
+update()
+</script></html>
