@@ -5,13 +5,14 @@
 <style>
 *{box-sizing:border-box} body{margin:auto;max-width:1100px;padding:7vh 5vw;background:#f6f6f1;color:#182932;font:16px/1.6 system-ui,sans-serif;word-break:keep-all;--accent:#3548ac}
 header,footer,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #ccd2d2;padding-bottom:1em;color:var(--accent);letter-spacing:.08em;font-weight:bold}h1{font-size:clamp(29px,5vw,48px);letter-spacing:-.055em;margin:32px 0 0}p{margin:6px 0 24px;color:#495761}button{border:1px solid #bbc6cf;border-radius:9px;background:white;color:inherit;font:inherit;padding:8px 15px;cursor:pointer}button:hover{border-color:var(--accent)}#copy{background:var(--accent);color:white}main{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin:18px 0}main label{min-width:0;font-weight:bold}textarea{display:block;width:100%;height:33vh;min-height:190px;margin-top:8px;border:1px solid #c4cccf;border-radius:13px;padding:18px;font:15px/1.8 monospace;resize:vertical;white-space:pre;overflow:auto}#out{background:#142835;color:#d9f7ed}small,a{color:var(--accent)}@media(max-width:650px){main{grid-template-columns:1fr}textarea{height:20vh;min-height:130px}}
+#save{color:var(--accent);font-weight:600}button:disabled{cursor:default;opacity:.55}footer div{display:flex;gap:8px;flex-wrap:wrap}a{display:inline-block;padding:6px 0}textarea:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 </style>
 <header>PLLLAR / MD<small>브라우저 안에서만 처리</small></header>
 <h1>표를 마크다운으로</h1><p>엑셀이나 구글 시트에서 복사한 탭 구분 표를 붙여넣으세요. 셀 안의 줄바꿈과 세로줄도 처리합니다.</p>
 <nav><div><button id="demo">예제 넣기</button> <button id="clear">비우기</button></div><label><input id="option" type="checkbox" checked> 첫 행을 제목으로 사용</label></nav>
 <main><label>표 붙여넣기<textarea spellcheck="false" id="src" placeholder="엑셀에서 복사한 셀을 붙여넣으세요"></textarea></label><label>GitHub Markdown<textarea readonly id="out" spellcheck="false"></textarea></label></main>
-<footer><strong id="status" role="status"></strong><button id="copy">결과 복사</button></footer><pre id="details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
-<small>MIT · <a href="https://github.com/plllar/table-to-md-ko">소스와 사용법</a> · <a href="https://plllar.github.io/hangul-csv/">한글 CSV</a></small>
+<footer><strong id="status" role="status"></strong><div><button id="save">MD 저장</button><button id="copy">결과 복사</button></div></footer><pre id="details" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+<small>MIT · <a href="https://github.com/plllar/table-to-md-ko">소스와 사용법</a> · <a href="https://plllar.github.io/hangul-csv/">한글 CSV</a> · <a href="https://plllar.github.io/hangul-name-check/">한글 파일명 검사</a> · <a href="https://github.com/plllar/table-to-md-ko/issues">오류 제보</a></small>
 <script>
 const $ = id => document.getElementById(id)
 function parse(text) {
@@ -58,11 +59,19 @@ function update(){
     if(text.length > 500000) throw Error('50만 자 이내로 입력하세요.')
     if(text) $('out').value = convert(text)
   } catch(e){ $('status').textContent = e.message }
-  $('copy').disabled = !$('out').value
+  $('save').disabled = $('copy').disabled = !$('out').value
 }
 $('demo').onclick = () => { $('src').value = "상품\t수량\t메모\n사과\t3\t\"오전\n배송\"\n배\t5\tA | B"; update() }
 $('clear').onclick = () => { $('src').value = ''; update(); $('src').focus() }
 $('src').oninput = $('option').onchange = update
+$('save').onclick = () => {
+  if (!$('out').value) return
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([$('out').value], {type:'text/plain;charset=utf-8'}))
+  a.download = 'table.md'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+}
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('out').value); $('status').textContent = '복사했습니다.' }
   catch { $('out').select(); $('status').textContent = '선택된 결과를 직접 복사하세요.' }
